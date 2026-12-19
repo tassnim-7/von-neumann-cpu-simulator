@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Von Neumann CPU Simulator</title>
+    <link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body>
+    <header class="topbar">
+        <h1>Von Neumann CPU Simulator</h1>
+        <div class="controls">
+            <select id="presetSelect" aria-label="Example program">
+                <option value="add">Preset: Add Two Numbers</option>
+                <option value="countdown">Preset: Countdown Loop (JNZ)</option>
+            </select>
+            <button id="assembleBtn" type="button">Assemble</button>
+            <button id="stepBtn" type="button">Step</button>
+            <button id="runBtn" type="button">Run</button>
+            <button id="resetBtn" type="button">Reset</button>
+            <label class="speed-control">
+                Speed 
+                <input id="speedRange" type="range" min="150" max="1400" step="50" value="600"/>
+            </label>
+        </div>
+    </header>
+    <main class="grid">
+        <section class="panel">
+            <h2>Assembly Editor</h2>
+            <textarea id="editor" rows="18" spellcheck="false"></textarea>
+            <p id="statusMsg" class="status">Ready to assemble.</p>
+        </section>
+        <section class="panel">
+            <h2>Registers &amp; Cycle</h2>
+            <div class="phase-banner">
+                phase: <strong id="phaseText">IDLE</strong>  |
+                Cycles: <strong id="cycleText">0</strong>  |
+                Halted: <strong id="haltedText">false</strong>
+            </div>
+            <div class="registers" id="registersBox"></div>
+            <h3>Trace Log</h3>
+            <ul id="tracelog" class="trace-log"></ul>
+        </section>
+        <section class="panel">
+            <h2>Unified RAM (0x00 - 0x0F)</h2>
+            <table class="ram-table">
+                <thead>
+                    <tr>
+                        <th>Addr</th>
+                        <th>Hex</th>
+                        <th>Decoded / Value</th>
+                    </tr>
+                </thead>
+                <tbody id="ram-Body"></tbody>
+            </table>
+        </section>
+
+    </main>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
