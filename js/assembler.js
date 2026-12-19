@@ -1,4 +1,4 @@
-const OPCODES = {
+export const OPCODES = {
     HLT: 0x0,
     LDA: 0x1,
     STA: 0x2,
@@ -8,30 +8,20 @@ const OPCODES = {
     JMP: 0x6,
     JZ: 0x7,
     JNZ: 0x8,
-    DAT:0x9
+    DAT: 0x9
 };
 
-const MNEMONICS = {
-    0X0: "HLT",
-    0x1: "LDA",
-    0x2: "STA",
-    0x3: "ADD",
-    0x4: "SUB",
-    0x5: "LDI",
-    0x6: "JMP",
-    0x7: "JZ",
-    0x8: "JNZ",
-    0x9: "DAT"
-};
+const MNEMONICS = Object.fromEntries(
+    Object.entries(OPCODES).map(([name, code]) => [code, name])
+);
 
+// A word is 12 bits: 4-bit opcode + 8-bit operand.
 export function encodeWord(opcode, operand) {
-    const safeOp = opcode & 0x0f;
-    const safeOperand = operand & 0xff;
-    return (safeOp << 8) | safeOperand;
+    return ((opcode & 0x0f) << 8) | (operand & 0xff);
 }
 
 export function decodeWord(word) {
-    const opcode = (word >>8) & 0x0f;
+    const opcode = (word >> 8) & 0x0f;
     const operand = word & 0xff;
     return {
         opcode,
@@ -40,52 +30,61 @@ export function decodeWord(word) {
     };
 }
 
+// Accepts decimal ("12") or hex ("0x0C"); returns NaN if invalid.
+function parseOperand(token) {
+    if (!/^(0x[0-9a-f]+|\d+)$/i.test(token)) return NaN;
+    return Number(token);
+}
+
 export function assemble(sourceText, ramSize = 16) {
     const ram = new Array(ramSize).fill(0);
     const errors = [];
     const rawLines = sourceText.split(/\r?\n/);
     let address = 0;
-    let lineText = 0;
-    while (lineText < rawLines.lenght) {
-        const lineNumber = lineIndex +1;
-        const withoutComment = rawLines[lineIndex].split(";")[0].trim();
-        if (withoutComment.lenght >0) {
-            if (address >= ramSize) {
-                errors.push(`Line ${lineNumber}: Program exceeds RAM size (${ramSize} words).`);
-            } else{
-                const parts = withoutComment.split(/\s+/);
-                const mnemonic = parts[0].toUpperCase();
-                const opcode = OPCODES[mnemonic];
 
-                if (opcode == undefined) {
-                    errors.push(`Line ${lineNumber}: Unknown instruction "${parts[0]}".`);
-                } else {
-                    const needsOperand = mnemonic !== "HLT";
-                    let operand = 0;
+    for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex++) {
+        const lineNumber = lineIndex + 1;
+        const line = rawLines[lineIndex].split(";")[0].trim();
+        if (line.length === 0) continue;
 
-                    if (needsOperand) {
-                        if (parts.lenght <2) {
-                            errors.push(`Line ${lineNumber}: ${mnemonic} requires an operand.`);
-                        } else {
-                            const parsed = Number.parseInt(parts[1], 10);
-                            if (Number.isNaN(parsed) || parsed <0 || parsed >255) {
-                                errors.push(`Line ${lineNumber}: Operand must be an integer from 0 to 255.`);
-                            } else {
-                                operand = parsed;
-                            }
-                        }
-                    }
-                    ram[address] = encodeWord(opcode, operand);
-                    address = address +1;
-                }
+        if (address >= ramSize) {
+            errors.push(`Line ${lineNumber}: Program exceeds RAM size (${ramSize} words).`);
+            break;
+        }
+
+        const parts = line.split(/\s+/);
+        const mnemonic = parts[0].toUpperCase();
+        const opcode = OPCODES[mnemonic];
+
+        if (opcode === undefined) {
+            errors.push(`Line ${lineNumber}: Unknown instruction "${parts[0]}".`);
+            continue;
+        }
+
+        const needsOperand = mnemonic !== "HLT";
+        const expectedParts = needsOperand ? 2 : 1;
+        if (parts.length < expectedParts) {
+            errors.push(`Line ${lineNumber}: ${mnemonic} requires an operand.`);
+            continue;
+        }
+        if (parts.length > expectedParts) {
+            errors.push(`Line ${lineNumber}: Too many operands for ${mnemonic}.`);
+            continue;
+        }
+
+        let operand = 0;
+        if (needsOperand) {
+            operand = parseOperand(parts[1]);
+            if (Number.isNaN(operand) || operand < 0 || operand > 255) {
+                errors.push(`Line ${lineNumber}: Operand must be an integer from 0 to 255.`);
+                continue;
             }
         }
-        lineIndex = lineIndex +1;
+
+        // DAT stores the raw value (so LDA on it returns exactly that number).
+        ram[address] = mnemonic === "DAT" ? operand : encodeWord(opcode, operand);
+        address++;
     }
-    return {
-        ram,
-        errors,
-        instructionCount: address
-    };
-    
+
+    return { ram, errors, instructionCount: address };
 }

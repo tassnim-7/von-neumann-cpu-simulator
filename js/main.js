@@ -1,27 +1,30 @@
-import { assemble, decodeWord } from "../assembler";
-import { VonNeumannCPU } from "./cpu";
+import { assemble, decodeWord } from "./assembler.js";
+import { VonNeumannCPU } from "./cpu.js";
 
 const PRESETS = {
     add: `; ADD two numbers stored at the end of RAM
-    LDI 7       ; ACC = 7
-    STA 14      ; RAM[14] = 7
-    LDI 5       ; ACC = 5
-    STA 15      ; RAM[15] = 5
-    LDA 14      ; ACC = RAM[14]
-    ADD 15      ; ACC = ACC + RAM[15]
-    STA 13      ; RAM[13] = 12
-    HLT`,
-        countdown: `; Countdown from 3 to 0 using JNZ
-    LDI 3       ; ACC = 3
-    STA 15      ; counter at RAM[15]
-    LDI 1       ; ACC = 1 (step)
-    STA 14      ; step at RAM[14]
-    LDA 15      ; loop start (addr 4): load counter
-    SUB 14      ; ACC = ACC - 1
-    STA 15      ; save updated counter
-    JNZ 4       ; if ACC != 0, jump back to addr 4
-    HLT`
+LDI 7       ; ACC = 7
+STA 14      ; RAM[14] = 7
+LDI 5       ; ACC = 5
+STA 15      ; RAM[15] = 5
+LDA 14      ; ACC = RAM[14]
+ADD 15      ; ACC = ACC + RAM[15]
+STA 13      ; RAM[13] = 12
+HLT`,
+    countdown: `; Countdown from 3 to 0 using JNZ
+LDI 3       ; ACC = 3
+STA 15      ; counter at RAM[15]
+LDI 1       ; ACC = 1 (step)
+STA 14      ; step at RAM[14]
+LDA 15      ; loop start (addr 4): load counter
+SUB 14      ; ACC = ACC - 1
+STA 15      ; save updated counter
+JNZ 4       ; if ACC != 0, jump back to addr 4
+HLT`
 };
+
+const SPEED_MIN = 150;
+const SPEED_MAX = 1400;
 
 const cpu = new VonNeumannCPU(16);
 let timerId = null;
@@ -37,25 +40,28 @@ const registersBoxEl = document.getElementById("registersBox");
 const traceLogEl = document.getElementById("traceLog");
 const ramBodyEl = document.getElementById("ramBody");
 const speedRangeEl = document.getElementById("speedRange");
+const runBtnEl = document.getElementById("runBtn");
+
+// The slider shows "speed": right = faster = shorter delay.
+function getDelay() {
+    const value = Number.parseInt(speedRangeEl.value, 10);
+    return SPEED_MIN + SPEED_MAX - value;
+}
 
 function stopAutoRun() {
     if (timerId !== null) {
         window.clearInterval(timerId);
-        timerId= null;
-        document.getElementById("runBtn").textContent = "Run";
+        timerId = null;
     }
+    runBtnEl.textContent = "Run";
 }
 
 function setStatus(message, isError = false) {
     statusMsgEl.textContent = message;
-    speedRangeEl.className = isError ? "status error" : "status";
+    statusMsgEl.className = isError ? "status error" : "status";
 }
 
-function render() {
-    phaseTextEl.textContent= cpu.phase;
-    cycleTextEl.textContent= String(cpu.cycles);
-    haltedTextEl.textContent= String(cpu.halted);
-
+function renderRegisters() {
     const regs = [
         ["PC", cpu.PC],
         ["MAR", cpu.MAR],
@@ -65,26 +71,37 @@ function render() {
         ["Z", cpu.Z ? "1" : "0"]
     ];
 
-    registersBoxEl.innerHTML="";
-    let rIndex = 0;
-    while (rIndex < regs.length) {
-        const [name, value] = regs[rIndex];
+    registersBoxEl.innerHTML = "";
+    for (const [name, value] of regs) {
         const card = document.createElement("div");
-        const isHighlighted = cpu.lastChanged.includes(name);
-        card.className = isHighlighted ? "reg-card highlight" : "reg-card";
+        card.className = cpu.lastChanged.includes(name) ? "reg-card highlight" : "reg-card";
         card.innerHTML = `<span>${name}</span><strong>${value}</strong>`;
         registersBoxEl.appendChild(card);
-        rIndex= rIndex +1;
     }
+}
 
+function renderTrace() {
     traceLogEl.innerHTML = "";
-    let addr = 0;
-    while (addr < cpu.ramSize) {
+    for (const message of cpu.trace) {
+        const li = document.createElement("li");
+        li.textContent = message;
+        traceLogEl.appendChild(li);
+    }
+}
+
+function renderRam() {
+    ramBodyEl.innerHTML = "";
+    const memoryTouched = cpu.lastChanged.includes("MAR") || cpu.lastChanged.includes("MDR");
+
+    for (let addr = 0; addr < cpu.ramSize; addr++) {
         const word = cpu.ram[addr];
         const decoded = decodeWord(word);
         const tr = document.createElement("tr");
 
         if (addr === cpu.PC && !cpu.halted) {
+            tr.classList.add("pc-row");
+        }
+        if (addr === cpu.MAR && memoryTouched) {
             tr.classList.add("mar-row");
         }
 
@@ -92,15 +109,23 @@ function render() {
         const label = `${decoded.mnemonic} ${decoded.operand} (val: ${word})`;
         tr.innerHTML = `<td>${addr}</td><td>${hex}</td><td>${label}</td>`;
         ramBodyEl.appendChild(tr);
-        addr= addr +1;
     }
+}
+
+function render() {
+    phaseTextEl.textContent = cpu.phase;
+    cycleTextEl.textContent = String(cpu.cycles);
+    haltedTextEl.textContent = String(cpu.halted);
+    renderRegisters();
+    renderTrace();
+    renderRam();
 }
 
 function handleAssemble() {
     stopAutoRun();
     const result = assemble(editorEl.value, cpu.ramSize);
 
-    if (result.errors.length >0) {
+    if (result.errors.length > 0) {
         setStatus(result.errors[0], true);
         return;
     }
@@ -128,7 +153,7 @@ function handleStep() {
 function toggleRun() {
     if (timerId !== null) {
         stopAutoRun();
-        setStatus("Paused. ");
+        setStatus("Paused.");
         return;
     }
 
@@ -137,9 +162,8 @@ function toggleRun() {
         return;
     }
 
-    const delay = Number.parseInt(speedRangeEl.value, 10);
-    document.getElementById("runBtn").textContent= "Pause";
-    timerId = window.setInterval(handleStep, delay);
+    runBtnEl.textContent = "Pause";
+    timerId = window.setInterval(handleStep, getDelay());
 }
 
 function handleReset() {
@@ -149,10 +173,18 @@ function handleReset() {
     render();
 }
 
-document.getElementById("assebleBtn").addEventListener("click", handleAssemble);
+document.getElementById("assembleBtn").addEventListener("click", handleAssemble);
 document.getElementById("stepBtn").addEventListener("click", handleStep);
-document.getElementById("runBtn").addEventListener("click", toggleRun);
+runBtnEl.addEventListener("click", toggleRun);
 document.getElementById("resetBtn").addEventListener("click", handleReset);
+
+// Apply a new speed immediately while running.
+speedRangeEl.addEventListener("input", () => {
+    if (timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = window.setInterval(handleStep, getDelay());
+    }
+});
 
 presetSelectEl.addEventListener("change", () => {
     editorEl.value = PRESETS[presetSelectEl.value] || PRESETS.add;

@@ -7,10 +7,12 @@ A browser-based Von Neumann architecture simulator built with **HTML, CSS, and v
 ## Features
 - **Micro-step execution:** Advance one phase at a time (`FETCH` → `DECODE` → `EXECUTE`).
 - **Unified RAM (16 words):** Instructions and data share the same memory address space.
-- **Built-in assembler:** Converts readable mnemonics (`LDA`, `STA`, `ADD`, `SUB`, `LDI`, `JMP`, `JZ`, `JNZ`, `HLT`, `DAT`) with bounds checking and error messages.
+- **Built-in assembler:** Converts readable mnemonics (`LDA`, `STA`, `ADD`, `SUB`, `LDI`, `JMP`, `JZ`, `JNZ`, `HLT`, `DAT`) with bounds checking and error messages. Operands can be decimal or hex (`0x0C`).
 - **Auto-run & trace log:** Run programs automatically with an adjustable speed slider and view a live execution trace.
 
 ## Instruction Set
+Words are 12 bits: a 4-bit opcode followed by an 8-bit operand. `ACC` is 8 bits and wraps around on overflow/underflow.
+
 | Opcode | Syntax | Action |
 | :--- | :--- | :--- |
 | `0x0` | `HLT` | Halt execution |
@@ -22,10 +24,24 @@ A browser-based Von Neumann architecture simulator built with **HTML, CSS, and v
 | `0x6` | `JMP addr` | Jump to `addr` |
 | `0x7` | `JZ addr` | Jump to `addr` if `Z` flag is set |
 | `0x8` | `JNZ addr` | Jump to `addr` if `Z` flag is not set |
-| `0x9` | `DAT val` | Store raw integer data |
+| `0x9` | `DAT val` | Store raw integer data (0–255) in that word |
+
+## Project Structure
+```
+index.html
+css/styles.css
+js/assembler.js
+js/cpu.js
+js/main.js
+```
 
 ## Run Locally
+ES modules require a web server (opening `index.html` directly via `file://` will not work).
+
 ```bash
-git clone [https://github.com/tassnim-7/von-neumann-cpu-simulator.git](https://github.com/tassnim-7/von-neumann-cpu-simulator.git)
+git clone https://github.com/tassnim-7/von-neumann-cpu-simulator.git
 cd von-neumann-cpu-simulator
 python3 -m http.server 8080
+```
+
+Then open http://localhost:8080.
