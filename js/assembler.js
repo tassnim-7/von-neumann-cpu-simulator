@@ -40,6 +40,7 @@ export function assemble(sourceText, ramSize = 16) {
     const ram = new Array(ramSize).fill(0);
     const errors = [];
     const rawLines = sourceText.split(/\r?\n/);
+    const dataAddresses = [];
     let address = 0;
 
     for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex++) {
@@ -82,9 +83,10 @@ export function assemble(sourceText, ramSize = 16) {
         }
 
         // DAT stores the raw value (so LDA on it returns exactly that number).
+        if (mnemonic === "DAT") dataAddresses.push(address);
         ram[address] = mnemonic === "DAT" ? operand : encodeWord(opcode, operand);
         address++;
     }
 
-    return { ram, errors, instructionCount: address };
+    return { ram, errors, instructionCount: address, dataAddresses };
 }

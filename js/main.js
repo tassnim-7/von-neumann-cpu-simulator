@@ -29,6 +29,8 @@ const SPEED_MAX = 1400;
 const cpu = new VonNeumannCPU(16);
 let timerId = null;
 let lastAssembledRam = new Array(16).fill(0);
+let dataAddrs = new Set();   // addresses written with DAT
+let programLength = 0;        // number of assembled lines
 
 const editorEl = document.getElementById("editor");
 const presetSelectEl = document.getElementById("presetSelect");
@@ -105,9 +107,13 @@ function renderRam() {
             tr.classList.add("mar-row");
         }
 
+        const addrHex = `0x${addr.toString(16).padStart(2, "0")}`;
         const hex = `0x${word.toString(16).padStart(3, "0")}`;
-        const label = `${decoded.mnemonic} ${decoded.operand} (val: ${word})`;
-        tr.innerHTML = `<td>${addr}</td><td>${hex}</td><td>${label}</td>`;
+        const isData = dataAddrs.has(addr) || addr >= programLength;
+        const label = isData
+            ? `DATA ${word}`
+            : `${decoded.mnemonic} ${decoded.operand} (val: ${word})`;
+        tr.innerHTML = `<td>${addrHex}</td><td>${hex}</td><td>${label}</td>`;
         ramBodyEl.appendChild(tr);
     }
 }
@@ -131,6 +137,8 @@ function handleAssemble() {
     }
 
     lastAssembledRam = result.ram.slice();
+    dataAddrs = new Set(result.dataAddresses);
+    programLength = result.instructionCount;
     cpu.reset(lastAssembledRam);
     setStatus(`Assembled ${result.instructionCount} line(s) into RAM.`);
     render();

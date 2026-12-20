@@ -2,6 +2,8 @@ import { decodeWord } from "./assembler.js";
 
 const ACC_MASK = 0xff; // accumulator is 8 bits
 
+const hex2 = (n) => `0x${n.toString(16).padStart(2, "0")}`;
+
 export class VonNeumannCPU {
     constructor(ramSize = 16) {
         this.ramSize = ramSize;
@@ -68,7 +70,7 @@ export class VonNeumannCPU {
             this.PC = this.PC + 1;
             this.phase = "DECODE";
             this.lastChanged = ["MAR", "MDR", "IR", "PC"];
-            this.recordTrace(`FETCH: IR = RAM[0x${this.MAR.toString(16).padStart(2, "0")}]`);
+            this.recordTrace(`FETCH: IR = RAM[${hex2(this.MAR)}]`);
             return { ok: true, phase: "FETCH" };
         }
 
@@ -105,28 +107,28 @@ export class VonNeumannCPU {
                 this.MDR = this.ram[addr];
                 this.setACC(this.MDR);
                 this.lastChanged = ["MDR", "ACC", "Z"];
-                this.recordTrace(`${tag}: LDA [${addr}] -> ACC=${this.ACC}`);
+                this.recordTrace(`${tag}: LDA [${hex2(addr)}] -> ACC=${this.ACC}`);
                 break;
 
             case 0x2: // STA
                 this.MDR = this.ACC;
                 this.ram[addr] = this.MDR;
                 this.lastChanged = ["MDR", "RAM"];
-                this.recordTrace(`${tag}: STA [${addr}] <- ${this.ACC}`);
+                this.recordTrace(`${tag}: STA [${hex2(addr)}] <- ${this.ACC}`);
                 break;
 
             case 0x3: // ADD
                 this.MDR = this.ram[addr];
                 this.setACC(this.ACC + this.MDR);
                 this.lastChanged = ["MDR", "ACC", "Z"];
-                this.recordTrace(`${tag}: ADD [${addr}] -> ACC=${this.ACC}`);
+                this.recordTrace(`${tag}: ADD [${hex2(addr)}] -> ACC=${this.ACC}`);
                 break;
 
             case 0x4: // SUB
                 this.MDR = this.ram[addr];
                 this.setACC(this.ACC - this.MDR);
                 this.lastChanged = ["MDR", "ACC", "Z"];
-                this.recordTrace(`${tag}: SUB [${addr}] -> ACC=${this.ACC}`);
+                this.recordTrace(`${tag}: SUB [${hex2(addr)}] -> ACC=${this.ACC}`);
                 break;
 
             case 0x5: // LDI
